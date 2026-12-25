@@ -635,3 +635,4 @@ loadDraft();
 initDictation();
 renderCategoryPills();
 renderFeed();
+loadStoriesFromGithub();
