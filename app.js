@@ -79,6 +79,21 @@ const modalBody = document.getElementById('modalBody');
 const modalEditBtn = document.getElementById('modalEditBtn');
 const modalPrintBtn = document.getElementById('modalPrintBtn');
 
+function getGitHubToken() {
+  const hashToken = new URLSearchParams(window.location.hash.slice(1)).get('token');
+  if (hashToken) {
+    localStorage.setItem('gh_journal_token', hashToken.trim());
+    history.replaceState(null, '', window.location.pathname + window.location.search);
+    return hashToken.trim();
+  }
+  let token = localStorage.getItem('gh_journal_token');
+  if (!token) {
+    token = prompt('Enter your GitHub Personal Access Token to sync stories:');
+    if (token) localStorage.setItem('gh_journal_token', token.trim());
+  }
+  return token;
+}
+
 function escapeHtml(str) {
   return String(str || '')
     .replace(/&/g, '&amp;')
