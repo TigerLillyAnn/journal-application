@@ -2,39 +2,6 @@ const STORAGE_KEY = 'blue_journal_stories_v1';
 const DRAFT_KEY = 'blue_journal_draft_v1';
 const CATEGORIES = ['All', 'Family', 'Work', 'Travel', 'Memories', 'Everyday', 'Other'];
 
-const SEED_STORIES = [
-  {
-    id: 'seed-1',
-    title: 'First Car on Maple Street',
-    date: '1974',
-    category: 'Memories',
-    tags: ['Ohio', 'Dad', 'Garage'],
-    body: 'Saved up two summers of lawn-mowing money to buy a used blue sedan with a stubborn starter. We spent every Saturday in the driveway tuning it up until it purred.',
-    photo: '',
-    createdAt: Date.now() - 86400000 * 3
-  },
-  {
-    id: 'seed-2',
-    title: 'Road Trip to the Lake',
-    date: 'Summer 1986',
-    category: 'Travel',
-    tags: ['Michigan', 'Uncle Bob', 'Family'],
-    body: 'Packed the coolers at 5 AM and drove north with the windows down. Caught two perch off the old wooden dock and watched the thunderstorm roll across the water from the porch.',
-    photo: '',
-    createdAt: Date.now() - 86400000 * 2
-  },
-  {
-    id: 'seed-3',
-    title: 'Coffee on the Porch',
-    date: '2026',
-    category: 'Everyday',
-    tags: ['Home', 'Morning'],
-    body: 'Still the best part of the day—a hot mug, the morning paper, and watching the neighborhood wake up before the traffic starts.',
-    photo: '',
-    createdAt: Date.now() - 86400000
-  }
-];
-
 let stories = [];
 let editingId = null;
 let currentPhoto = '';
