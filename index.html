@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Journal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- Header -->
+  <header class="app-header no-print">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+          </svg>
+        </div>
+        <h1>Journal</h1>
+      </div>
+
+      <nav class="view-switcher" aria-label="Primary Views">
+        <button id="tabFeed" class="nav-tab active" type="button">Write &amp; Feed</button>
+        <button id="tabDirectory" class="nav-tab" type="button">Directory</button>
+      </nav>
+
+      <div class="header-actions">
+        <span id="saveIndicator" class="save-indicator">Saved locally</span>
+        <button id="backupBtn" class="btn btn-header" type="button">Backup</button>
+        <button id="restoreBtn" class="btn btn-header" type="button">Restore</button>
+        <input id="restoreInput" type="file" accept=".json" hidden>
+        <button id="printBtn" class="btn btn-header" type="button">Print / PDF</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- VIEW 1: WRITE & FEED -->
+    <section id="feedView" class="view-section">
+      <!-- Composer Card -->
+      <div class="card composer-card no-print">
+        <div class="composer-header">
+          <h2 id="composerHeading">New Story</h2>
+          <div class="composer-meta">
+            <span id="draftBadge" class="draft-badge hidden">Draft saved</span>
+            <button id="clearDraftBtn" class="btn-link" type="button">Clear</button>
+          </div>
+        </div>
+
+        <form id="storyForm">
+          <div class="form-row">
+            <div class="form-group flex-2">
+              <label for="storyTitle">Title</label>
+              <input id="storyTitle" type="text" placeholder="Give this story a title..." required>
+            </div>
+            <div class="form-group flex-1">
+              <label for="storyDate">Date / Year</label>
+              <input id="storyDate" type="text" placeholder="e.g., 1978 or Summer 1984">
+            </div>
+            <div class="form-group flex-1">
+              <label for="storyCategory">Category</label>
+              <select id="storyCategory">
+                <option value="Family">Family</option>
+                <option value="Work">Work</option>
+                <option value="Travel">Travel</option>
+                <option value="Memories">Memories</option>
+                <option value="Everyday">Everyday</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="storyTags">People &amp; Places Tags <span class="label-hint">(comma-separated)</span></label>
+            <input id="storyTags" type="text" placeholder="e.g., Ohio, Uncle Bob, Ford Plant">
+          </div>
+
+          <div class="form-group">
+            <div class="textarea-label-row">
+              <label for="storyBody">Story</label>
+              <button id="dictateBtn" class="btn btn-secondary btn-sm" type="button">
+                <span class="mic-dot" aria-hidden="true"></span>
+                <span id="dictateLabel">Dictate</span>
+              </button>
+            </div>
+            <textarea id="storyBody" rows="5" placeholder="Write or dictate your story here..." required></textarea>
+            <div id="dictateStatus" class="status-note hidden"></div>
+          </div>
+
+          <div class="composer-footer">
+            <div class="photo-upload">
+              <label for="photoInput" class="btn btn-secondary btn-sm">Add Photo</label>
+              <input id="photoInput" type="file" accept="image/*" hidden>
+              <div id="photoPreviewWrap" class="photo-preview hidden">
+                <img id="photoPreviewImg" src="" alt="Attached preview">
+                <button id="removePhotoBtn" class="btn-remove-photo" type="button" aria-label="Remove photo">&times;</button>
+              </div>
+            </div>
+
+            <div class="submit-actions">
+              <button id="cancelEditBtn" class="btn btn-secondary hidden" type="button">Cancel Edit</button>
+              <button id="saveStoryBtn" class="btn btn-primary" type="submit">Save Story</button>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <!-- Feed Controls -->
+      <div class="feed-controls no-print">
+        <div class="search-wrap">
+          <input id="feedSearch" type="search" placeholder="Search stories, titles, or tags...">
+        </div>
+        <div id="categoryPills" class="pill-group"></div>
+        <span id="storyCount" class="story-count">0 stories</span>
+      </div>
+
+      <!-- Active Tag Filter Indicator -->
+      <div id="activeTagBar" class="active-tag-bar hidden no-print">
+        <span>Filtering by tag: <strong id="activeTagName"></strong></span>
+        <button id="clearTagFilterBtn" class="btn-link" type="button">Clear filter</button>
+      </div>
+
+      <!-- Story Feed -->
+      <div id="storyFeed" class="story-feed"></div>
+    </section>
+
+    <!-- VIEW 2: DIRECTORY -->
+    <section id="directoryView" class="view-section hidden">
+      <div class="stats-bar">
+        <div class="stat-item">
+          <span class="stat-value" id="statStories">0</span>
+          <span class="stat-label">Stories</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-value" id="statPhotos">0</span>
+          <span class="stat-label">Photos</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-value" id="statTags">0</span>
+          <span class="stat-label">Unique Tags</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-value" id="statSpan">—</span>
+          <span class="stat-label">Year Span</span>
+        </div>
+      </div>
+
+      <div class="directory-controls no-print">
+        <div class="group-buttons" role="group" aria-label="Group directory by">
+          <button class="group-btn active" data-group="all" type="button">All Chronological</button>
+          <button class="group-btn" data-group="year" type="button">By Year</button>
+          <button class="group-btn" data-group="category" type="button">By Category</button>
+          <button class="group-btn" data-group="tag" type="button">People &amp; Places</button>
+        </div>
+        <input id="directorySearch" type="search" placeholder="Filter directory...">
+      </div>
+
+      <div id="directoryList" class="directory-list"></div>
+    </section>
+
+  </main>
+
+  <!-- Reading Mode Modal -->
+  <div id="readModal" class="modal hidden no-print" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-backdrop" id="modalBackdrop"></div>
+    <div class="modal-content">
+      <div class="modal-header">
+        <div class="modal-meta">
+          <span id="modalCategory" class="badge"></span>
+          <span id="modalDate" class="story-date"></span>
+        </div>
+        <button id="closeModalBtn" class="btn-icon" type="button" aria-label="Close">&times;</button>
+      </div>
+      <h2 id="modalTitle" class="modal-title"></h2>
+      <div id="modalTags" class="tag-list"></div>
+      <div id="modalPhotoWrap" class="modal-photo-wrap hidden">
+        <img id="modalPhoto" src="" alt="Story photo">
+      </div>
+      <div id="modalBody" class="modal-body"></div>
+      <div class="modal-footer">
+        <button id="modalEditBtn" class="btn btn-secondary" type="button">Edit Story</button>
+        <button id="modalPrintBtn" class="btn btn-secondary" type="button">Print This Story</button>
+        <button id="modalCloseFooterBtn" class="btn btn-primary" type="button">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
