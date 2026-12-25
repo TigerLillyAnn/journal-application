@@ -1,3 +1,10 @@
+const GH_OWNER = 'TigerLillyann'; 
+const GH_REPO = 'family-backend-secure';
+const GH_PATH = 'stories.json';
+
+let githubSha = null;
+const photoUrlCache = new Map();
+
 const STORAGE_KEY = 'blue_journal_stories_v1';
 const DRAFT_KEY = 'blue_journal_draft_v1';
 const CATEGORIES = ['All', 'Family', 'Work', 'Travel', 'Memories', 'Everyday', 'Other'];
