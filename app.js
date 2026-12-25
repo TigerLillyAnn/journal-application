@@ -1,4 +1,4 @@
-const GH_OWNER = 'TigerLillyann'; 
+const GH_OWNER = 'TigerLillyann';
 const GH_REPO = 'family-backend-secure';
 const GH_PATH = 'stories.json';
 
@@ -19,7 +19,6 @@ let activeModalStoryId = null;
 let recognition = null;
 let isDictating = false;
 
-// DOM Elements
 const tabFeed = document.getElementById('tabFeed');
 const tabDirectory = document.getElementById('tabDirectory');
 const feedView = document.getElementById('feedView');
@@ -80,7 +79,6 @@ const modalBody = document.getElementById('modalBody');
 const modalEditBtn = document.getElementById('modalEditBtn');
 const modalPrintBtn = document.getElementById('modalPrintBtn');
 
-// Utilities
 function escapeHtml(str) {
   return String(str || '')
     .replace(/&/g, '&amp;')
@@ -101,14 +99,154 @@ function extractYear(dateStr) {
   return match ? parseInt(match[0], 10) : null;
 }
 
-function flashSaved() {
-  saveIndicator.textContent = 'Saved just now';
+function flashSaved(label = 'Saved just now') {
+  saveIndicator.textContent = label;
   setTimeout(() => {
-    saveIndicator.textContent = 'Saved locally';
-  }, 2000);
+    saveIndicator.textContent = githubSha ? 'Synced to GitHub' : 'Saved locally';
+  }, 2500);
 }
 
-// Storage
+function getGitHubToken() {
+  let token = localStorage.getItem('gh_journal_token');
+  if (!token) {
+    token = prompt('Enter your GitHub Personal Access Token to sync stories:');
+    if (token) {
+      localStorage.setItem('gh_journal_token', token.trim());
+    }
+  }
+  return token;
+}
+
+async function loadStoriesFromGitHub() {
+  const token = getGitHubToken();
+  if (!token) return;
+
+  const url = `https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/${GH_PATH}`;
+  try {
+    const res = await fetch(url, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/vnd.github+json'
+      }
+    });
+
+    if (!res.ok) {
+      console.error('Failed to load stories from GitHub:', res.status);
+      saveIndicator.textContent = 'Offline / Local';
+      return;
+    }
+
+    const data = await res.json();
+    githubSha = data.sha;
+    const decoded = decodeURIComponent(escape(atob(data.content.replace(/\n/g, ''))));
+    const parsed = JSON.parse(decoded);
+
+    if (Array.isArray(parsed)) {
+      stories = parsed;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(stories));
+      } catch {}
+      renderFeed();
+      if (!directoryView.classList.contains('hidden')) renderDirectory();
+      saveIndicator.textContent = 'Synced to GitHub';
+    }
+  } catch (err) {
+    console.error('Error loading from GitHub:', err);
+    saveIndicator.textContent = 'Offline / Local';
+  }
+}
+
+async function saveStoriesToGitHub() {
+  const token = getGitHubToken();
+  if (!token) return;
+
+  const url = `https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/${GH_PATH}`;
+  const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(stories, null, 2))));
+
+  try {
+    const res = await fetch(url, {
+      method: 'PUT',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/vnd.github+json',
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        message: `Update journal (${new Date().toISOString().slice(0, 10)})`,
+        content: encoded,
+        sha: githubSha
+      })
+    });
+
+    if (res.ok) {
+      const result = await res.json();
+      githubSha = result.content.sha;
+      flashSaved('Synced to GitHub');
+    } else {
+      const err = await res.json().catch(() => ({}));
+      alert(`Could not save to GitHub (${res.status}): ${err.message || 'Check your token and repo settings.'}`);
+    }
+  } catch (err) {
+    console.error('Error saving to GitHub:', err);
+    alert('Could not reach GitHub. Story was saved locally in this browser.');
+  }
+}
+
+async function uploadPhotoToGitHub(base64DataUrl) {
+  const token = getGitHubToken();
+  if (!token) throw new Error('Missing GitHub token');
+
+  const base64Content = base64DataUrl.split(',')[1];
+  const fileName = `images/photo-${Date.now()}.jpg`;
+  const url = `https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/${fileName}`;
+
+  const res = await fetch(url, {
+    method: 'PUT',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/vnd.github+json',
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      message: `Add photo ${fileName}`,
+      content: base64Content
+    })
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || `Photo upload failed (${res.status})`);
+  }
+
+  return fileName;
+}
+
+async function resolvePrivatePhoto(photoPath) {
+  if (!photoPath) return '';
+  if (photoPath.startsWith('data:') || photoPath.startsWith('blob:')) return photoPath;
+  if (photoUrlCache.has(photoPath)) return photoUrlCache.get(photoPath);
+
+  const token = getGitHubToken();
+  if (!token) return '';
+
+  const url = `https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/${photoPath}`;
+  try {
+    const res = await fetch(url, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/vnd.github.raw'
+      }
+    });
+    if (!res.ok) return '';
+    const blob = await res.blob();
+    const objectUrl = URL.createObjectURL(blob);
+    photoUrlCache.set(photoPath, objectUrl);
+    return objectUrl;
+  } catch {
+    return '';
+  }
+}
+
 function loadStories() {
   const raw = localStorage.getItem(STORAGE_KEY);
   if (raw) {
@@ -118,14 +256,18 @@ function loadStories() {
       stories = [];
     }
   } else {
-    stories = [...SEED_STORIES];
-    saveStories();
+    stories = [];
   }
 }
 
 function saveStories() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(stories));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(stories));
+  } catch {
+    console.warn('localStorage full; relying on GitHub sync.');
+  }
   flashSaved();
+  saveStoriesToGitHub();
 }
 
 function saveDraft() {
@@ -135,12 +277,21 @@ function saveDraft() {
     date: storyDate.value,
     category: storyCategory.value,
     tags: storyTags.value,
-    body: storyBody.value
+    body: storyBody.value,
+    photo: currentPhoto
   };
-  const hasContent = draft.title || draft.date || draft.tags || draft.body;
+  const hasContent = draft.title || draft.date || draft.tags || draft.body || draft.photo;
   if (hasContent) {
-    localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
-    draftBadge.classList.remove('hidden');
+    try {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+      draftBadge.textContent = 'Draft saved';
+      draftBadge.classList.remove('hidden');
+    } catch {
+      delete draft.photo;
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+      draftBadge.textContent = 'Draft saved (photo too large for local draft)';
+      draftBadge.classList.remove('hidden');
+    }
   } else {
     localStorage.removeItem(DRAFT_KEY);
     draftBadge.classList.add('hidden');
@@ -157,7 +308,15 @@ function loadDraft() {
     storyCategory.value = draft.category || 'Family';
     storyTags.value = draft.tags || '';
     storyBody.value = draft.body || '';
-    if (draft.title || draft.date || draft.tags || draft.body) {
+    if (draft.photo) {
+      currentPhoto = draft.photo;
+      photoPreviewImg.src = '';
+      photoPreviewWrap.classList.remove('hidden');
+      resolvePrivatePhoto(currentPhoto).then(url => {
+        if (url) photoPreviewImg.src = url;
+      });
+    }
+    if (draft.title || draft.date || draft.tags || draft.body || draft.photo) {
       draftBadge.classList.remove('hidden');
     }
   } catch {
@@ -179,7 +338,6 @@ function resetComposer() {
   localStorage.removeItem(DRAFT_KEY);
 }
 
-// View Switching
 function switchView(view) {
   if (view === 'directory') {
     feedView.classList.add('hidden');
@@ -238,7 +396,7 @@ function renderFeed() {
   storyCount.textContent = `${filtered.length} ${filtered.length === 1 ? 'story' : 'stories'}`;
 
   if (filtered.length === 0) {
-    storyFeed.innerHTML = `<div class="empty-state">No stories match your current view. Write a new story above or clear your filters.</div>`;
+    storyFeed.innerHTML = `<div class="empty-state">No stories yet. Write your first story above!</div>`;
     return;
   }
 
@@ -247,7 +405,7 @@ function renderFeed() {
       ? `<div class="tag-list">${s.tags.map(t => `<button type="button" class="tag-chip" data-tag="${escapeHtml(t)}">${escapeHtml(t)}</button>`).join('')}</div>`
       : '';
     const photoHtml = s.photo
-      ? `<img src="${s.photo}" alt="${escapeHtml(s.title)}" class="story-photo" data-read="${s.id}">`
+      ? `<img src="" data-photo-path="${escapeHtml(s.photo)}" alt="${escapeHtml(s.title)}" class="story-photo" data-read="${s.id}">`
       : '';
 
     return `
@@ -271,11 +429,11 @@ function renderFeed() {
     `;
   }).join('');
 
-storyFeed.querySelectorAll('img[data-photo-path]').forEach(async imgEl => {
+  storyFeed.querySelectorAll('img[data-photo-path]').forEach(async imgEl => {
     const url = await resolvePrivatePhoto(imgEl.dataset.photoPath);
     if (url) imgEl.src = url;
   });
-  
+
   storyFeed.querySelectorAll('[data-read]').forEach(el => {
     el.addEventListener('click', () => openModal(el.dataset.read));
   });
@@ -293,10 +451,8 @@ storyFeed.querySelectorAll('img[data-photo-path]').forEach(async imgEl => {
   });
 }
 
-
 function renderDirectory() {
   const q = directorySearch.value.trim().toLowerCase();
-
 
   const photoCount = stories.filter(s => Boolean(s.photo)).length;
   const tagSet = new Set();
@@ -381,7 +537,6 @@ function renderDirectory() {
   });
 }
 
-
 function startEdit(id) {
   const s = stories.find(item => item.id === id);
   if (!s) return;
@@ -395,8 +550,11 @@ function startEdit(id) {
   storyBody.value = s.body;
   currentPhoto = s.photo || '';
   if (currentPhoto) {
-    photoPreviewImg.src = currentPhoto;
+    photoPreviewImg.src = '';
     photoPreviewWrap.classList.remove('hidden');
+    resolvePrivatePhoto(currentPhoto).then(url => {
+      if (url) photoPreviewImg.src = url;
+    });
   } else {
     photoPreviewWrap.classList.add('hidden');
   }
@@ -415,7 +573,6 @@ function deleteStory(id) {
   if (!directoryView.classList.contains('hidden')) renderDirectory();
 }
 
-// Modal
 function openModal(id) {
   const s = stories.find(item => item.id === id);
   if (!s) return;
@@ -426,8 +583,11 @@ function openModal(id) {
   modalBody.textContent = s.body;
   modalTags.innerHTML = (s.tags || []).map(t => `<span class="tag-chip">${escapeHtml(t)}</span>`).join('');
   if (s.photo) {
-    modalPhoto.src = s.photo;
+    modalPhoto.src = '';
     modalPhotoWrap.classList.remove('hidden');
+    resolvePrivatePhoto(s.photo).then(url => {
+      if (url) modalPhoto.src = url;
+    });
   } else {
     modalPhotoWrap.classList.add('hidden');
   }
@@ -439,7 +599,6 @@ function closeModal() {
   activeModalStoryId = null;
 }
 
-// Voice-to-Text
 function initDictation() {
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SpeechRecognition) {
@@ -487,7 +646,6 @@ function stopDictation() {
   }
 }
 
-// Event Listeners
 tabFeed.addEventListener('click', () => switchView('feed'));
 tabDirectory.addEventListener('click', () => switchView('directory'));
 
@@ -501,11 +659,32 @@ cancelEditBtn.addEventListener('click', resetComposer);
 photoInput.addEventListener('change', e => {
   const file = e.target.files[0];
   if (!file) return;
+
+  if (file.name.toLowerCase().endsWith('.heic') || file.type === 'image/heic') {
+    alert('iPhone HEIC photos are not supported by most browsers. Please use a JPG or PNG photo.');
+    photoInput.value = '';
+    return;
+  }
+
   const reader = new FileReader();
+  reader.onerror = () => alert('Could not read that photo file.');
   reader.onload = ev => {
-    currentPhoto = ev.target.result;
-    photoPreviewImg.src = currentPhoto;
-    photoPreviewWrap.classList.remove('hidden');
+    const img = new Image();
+    img.onerror = () => alert('Could not decode that image. Please try a JPG or PNG.');
+    img.onload = () => {
+      const maxWidth = 800;
+      const scale = Math.min(1, maxWidth / img.width);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      currentPhoto = canvas.toDataURL('image/jpeg', 0.68);
+      photoPreviewImg.src = currentPhoto;
+      photoPreviewWrap.classList.remove('hidden');
+      saveDraft();
+    };
+    img.src = ev.target.result;
   };
   reader.readAsDataURL(file);
 });
@@ -514,6 +693,7 @@ removePhotoBtn.addEventListener('click', () => {
   currentPhoto = '';
   photoInput.value = '';
   photoPreviewWrap.classList.add('hidden');
+  saveDraft();
 });
 
 dictateBtn.addEventListener('click', () => {
@@ -534,35 +714,51 @@ dictateBtn.addEventListener('click', () => {
   }
 });
 
-storyForm.addEventListener('submit', e => {
+storyForm.addEventListener('submit', async e => {
   e.preventDefault();
   if (isDictating) stopDictation();
 
-  const data = {
-    title: storyTitle.value.trim(),
-    date: storyDate.value.trim(),
-    category: storyCategory.value,
-    tags: parseTags(storyTags.value),
-    body: storyBody.value.trim(),
-    photo: currentPhoto
-  };
+  saveStoryBtn.disabled = true;
+  saveStoryBtn.textContent = 'Saving...';
 
-  if (editingId) {
-    const idx = stories.findIndex(s => s.id === editingId);
-    if (idx !== -1) {
-      stories[idx] = { ...stories[idx], ...data };
+  try {
+    let photoPath = currentPhoto;
+
+    if (photoPath && photoPath.startsWith('data:')) {
+      photoPath = await uploadPhotoToGitHub(photoPath);
     }
-  } else {
-    stories.push({
-      id: 'story-' + Date.now(),
-      ...data,
-      createdAt: Date.now()
-    });
-  }
 
-  saveStories();
-  resetComposer();
-  renderFeed();
+    const data = {
+      title: storyTitle.value.trim(),
+      date: storyDate.value.trim(),
+      category: storyCategory.value,
+      tags: parseTags(storyTags.value),
+      body: storyBody.value.trim(),
+      photo: photoPath
+    };
+
+    if (editingId) {
+      const idx = stories.findIndex(s => s.id === editingId);
+      if (idx !== -1) {
+        stories[idx] = { ...stories[idx], ...data };
+      }
+    } else {
+      stories.push({
+        id: 'story-' + Date.now(),
+        ...data,
+        createdAt: Date.now()
+      });
+    }
+
+    saveStories();
+    resetComposer();
+    renderFeed();
+  } catch (err) {
+    alert(`Could not save story: ${err.message}`);
+  } finally {
+    saveStoryBtn.disabled = false;
+    saveStoryBtn.textContent = editingId ? 'Update Story' : 'Save Story';
+  }
 });
 
 feedSearch.addEventListener('input', renderFeed);
@@ -582,7 +778,6 @@ document.querySelectorAll('.group-btn').forEach(btn => {
 
 directorySearch.addEventListener('input', renderDirectory);
 
-// Backup / Restore / Print
 backupBtn.addEventListener('click', () => {
   const blob = new Blob([JSON.stringify(stories, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -617,7 +812,6 @@ restoreInput.addEventListener('change', e => {
 
 printBtn.addEventListener('click', () => window.print());
 
-// Modal Events
 closeModalBtn.addEventListener('click', closeModal);
 modalCloseFooterBtn.addEventListener('click', closeModal);
 modalBackdrop.addEventListener('click', closeModal);
@@ -629,10 +823,9 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !readModal.classList.contains('hidden')) closeModal();
 });
 
-// Init
 loadStories();
 loadDraft();
 initDictation();
 renderCategoryPills();
 renderFeed();
-loadStoriesFromGithub();
+loadStoriesFromGitHub();
