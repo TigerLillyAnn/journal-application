@@ -196,7 +196,6 @@ function switchView(view) {
   }
 }
 
-// Render Feed
 function renderCategoryPills() {
   categoryPills.innerHTML = CATEGORIES.map(cat => `
     <button type="button" class="pill ${cat === activeCategory ? 'active' : ''}" data-cat="${cat}">
@@ -272,6 +271,11 @@ function renderFeed() {
     `;
   }).join('');
 
+storyFeed.querySelectorAll('img[data-photo-path]').forEach(async imgEl => {
+    const url = await resolvePrivatePhoto(imgEl.dataset.photoPath);
+    if (url) imgEl.src = url;
+  });
+  
   storyFeed.querySelectorAll('[data-read]').forEach(el => {
     el.addEventListener('click', () => openModal(el.dataset.read));
   });
@@ -289,11 +293,11 @@ function renderFeed() {
   });
 }
 
-// Render Directory
+
 function renderDirectory() {
   const q = directorySearch.value.trim().toLowerCase();
 
-  // Stats
+
   const photoCount = stories.filter(s => Boolean(s.photo)).length;
   const tagSet = new Set();
   const years = [];
@@ -377,7 +381,7 @@ function renderDirectory() {
   });
 }
 
-// CRUD
+
 function startEdit(id) {
   const s = stories.find(item => item.id === id);
   if (!s) return;
