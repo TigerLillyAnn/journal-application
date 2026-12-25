@@ -1,4 +1,4 @@
-const GH_OWNER = 'TigerLillyann';
+const GH_OWNER = 'TigerLillyAnn';
 const GH_REPO = 'family-backend-secure';
 const GH_PATH = 'stories.json';
 
